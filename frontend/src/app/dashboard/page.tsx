@@ -35,25 +35,24 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
-        router.push('/login');
-        return;
-      }
-
       try {
-        const [userData, businessData] = await Promise.all([
-          authService.getMe(),
-          businessService.getAll()
-        ]);
+        const userData = await authService.getMe();
         setUser(userData);
-        
-        // If SuperAdmin, redirect to SuperAdmin workspace immediately
-        if (userData.role === 'SUPERADMIN') {
+
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('forbidden') === '1') {
+            window.history.replaceState(null, '', '/dashboard');
+          }
+        }
+
+        // Authorize admin workspace strictly via KodeLokal app_role ('admin')
+        if (userData.app_role === 'admin') {
           router.push('/dashboard/superadmin');
           return;
         }
 
+        const businessData = await businessService.getAll();
         setBusinesses(businessData);
         if (businessData.length === 0) {
           router.push('/onboarding');
@@ -61,6 +60,10 @@ export default function DashboardPage() {
         }
       } catch (err) {
         console.error('Failed to fetch dashboard data', err);
+        if (err instanceof Error && err.message === 'Unauthenticated') {
+          authService.loginWithSSO({ returnTo: '/dashboard' });
+          return;
+        }
       } finally {
         setIsLoading(false);
       }

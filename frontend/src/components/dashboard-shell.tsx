@@ -35,7 +35,6 @@ export function DashboardShell({ children, businessId, user }: DashboardShellPro
 
   const handleLogout = () => {
     authService.logout();
-    router.push('/login');
   };
 
   const getPageTitle = () => {
@@ -59,10 +58,12 @@ export function DashboardShell({ children, businessId, user }: DashboardShellPro
           </h1>
           
           <div className="flex items-center gap-6">
-            {/* User ID Tag */}
+            {/* User Role / ID Tag */}
             <div className="hidden sm:flex items-center gap-4 border-r pr-6 border-gray-100 dark:border-zinc-900">
               <div className="flex flex-col items-end">
-                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-zinc-500">ID User</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-zinc-500">
+                  {user?.app_role === 'admin' ? 'Admin' : 'Member'}
+                </span>
                 <span className="text-xs font-black text-gray-900 dark:text-white font-mono">{user?.id?.slice(0, 8) || '24_357_Jago'}</span>
               </div>
             </div>
@@ -83,9 +84,9 @@ export function DashboardShell({ children, businessId, user }: DashboardShellPro
                     ? "border-amber-400 dark:border-amber-400" 
                     : "border-white dark:border-zinc-900 group-hover:border-amber-100 dark:group-hover:border-zinc-800"
                 )}>
-                  {user?.avatarUrl ? (
+                  {(user?.avatarUrl || user?.picture) ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+                    <img src={user.avatarUrl || user.picture} alt={user.name} className="h-full w-full object-cover" />
                   ) : (
                     <div className="h-full w-full bg-gradient-to-br from-[#1F2937] to-gray-900 flex items-center justify-center text-white font-black text-sm">
                       {user?.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -97,6 +98,19 @@ export function DashboardShell({ children, businessId, user }: DashboardShellPro
               {/* Dropdown Menu Box */}
               {isDropdownOpen && (
                 <div className="absolute right-0 mt-3 w-56 origin-top-right rounded-2xl border border-gray-100 dark:border-zinc-800/80 bg-white dark:bg-[#18181B] p-2 shadow-xl shadow-gray-200/50 dark:shadow-none animate-in fade-in slide-in-from-top-2 duration-150 z-30">
+                  {user?.app_role === 'admin' && (
+                    <button
+                      onClick={() => {
+                        setIsDropdownOpen(false);
+                        router.push('/dashboard/superadmin');
+                      }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-xs font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-xl transition-all text-left"
+                    >
+                      <Store className="h-4 w-4 text-amber-500" />
+                      <span>Konsol Admin</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={() => {
                       setIsDropdownOpen(false);

@@ -36,31 +36,25 @@ export default function SuperAdminLayout({ children }: SuperAdminLayoutProps) {
 
   useEffect(() => {
     const fetchSession = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
-        router.push('/login');
-        return;
-      }
-
       try {
         const me = await authService.getMe();
-        if (me.role !== 'SUPERADMIN') {
-          toast.error('Akses ditolak: Area ini dikhususkan untuk SuperAdmin.');
+        // Enforce RBAC strictly via KodeLokal app_role ('admin')
+        if (me.app_role !== 'admin') {
+          toast.error('Akses ditolak: Area ini dikhususkan untuk Admin JagoBisnis.');
           router.push('/dashboard');
           return;
         }
         setUser(me);
       } catch (err) {
         console.error('SuperAdmin authentication failed', err);
-        localStorage.removeItem('accessToken');
-        router.push('/login');
+        authService.loginWithSSO({ returnTo: pathname || '/dashboard/superadmin' });
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchSession();
-  }, [router]);
+  }, [router, pathname]);
 
   // Click outside handler for profile dropdown
   useEffect(() => {
@@ -77,7 +71,6 @@ export default function SuperAdminLayout({ children }: SuperAdminLayoutProps) {
 
   const handleLogout = () => {
     authService.logout();
-    router.push('/login');
   };
 
   const getPageTitle = () => {

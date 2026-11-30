@@ -92,16 +92,16 @@ export default function ReferrerDetailPage() {
 
   useEffect(() => {
     const init = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
-        router.push('/login');
-        return;
-      }
       try {
         const u = await authService.getMe();
         setUser(u);
       } catch {
-        router.push('/login');
+        authService.loginWithSSO({
+          returnTo:
+            typeof window !== 'undefined'
+              ? `${window.location.pathname}${window.location.search}`
+              : '/dashboard',
+        });
         return;
       }
       await fetchData(range);

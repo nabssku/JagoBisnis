@@ -1,39 +1,85 @@
-import apiClient from './api-client';
-import { AuthResponse, User } from '@/types/auth';
-import { RegisterDto, LoginDto } from '@/types/auth-dto';
+import apiClient, {
+  clearCachedAuthToken,
+  setCachedAuthToken,
+} from './api-client';
+import type { SsoSessionResponse, User } from '@/types/auth';
 
 export const authService = {
-  async register(data: RegisterDto): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/register', data);
-    return response.data;
+  async getSession(): Promise<SsoSessionResponse> {
+    const response = await fetch('/api/auth/session', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return { authenticated: false, user: null };
+    }
+
+    const data = (await response.json()) as SsoSessionResponse;
+    if (data.authenticated && data.accessToken) {
+      setCachedAuthToken(data.accessToken);
+    }
+    return data;
   },
 
-  async login(data: LoginDto): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/login', data);
-    return response.data;
-  },
-
-  async googleLogin(accessToken: string): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/google', { accessToken });
-    return response.data;
+  loginWithSSO(options?: { returnTo?: string; prompt?: 'login' | 'create' }) {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    if (options?.returnTo) {
+      params.set('returnTo', options.returnTo);
+    }
+    if (options?.prompt) {
+      params.set('prompt', options.prompt);
+    }
+    const qs = params.toString();
+    window.location.href = qs ? `/api/auth/login?${qs}` : '/api/auth/login';
   },
 
   async getMe(): Promise<User> {
-    const response = await apiClient.get<User>('/auth/me');
-    return response.data;
+    const session = await this.getSession();
+    if (!session.authenticated || !session.user) {
+      throw new Error('Unauthenticated');
+    }
+
+    if (session.accessToken) {
+      try {
+        const response = await apiClient.get<User>('/auth/me');
+        const backendUser = response.data;
+        return {
+          ...backendUser,
+          sub: session.user.sub ?? backendUser.sub,
+          picture: session.user.picture ?? backendUser.avatarUrl,
+          avatarUrl: backendUser.avatarUrl ?? session.user.picture,
+          email_verified: session.user.email_verified,
+          global_role: session.user.global_role,
+          app_role: session.user.app_role ?? backendUser.app_role ?? 'member',
+          appRole: session.user.app_role ?? backendUser.appRole ?? 'member',
+          app_profile:
+            session.user.app_profile ?? backendUser.app_profile ?? {},
+        };
+      } catch {
+        // Fallback to verified KodeLokal SSO session claims
+      }
+    }
+
+    return session.user;
   },
 
-  async updateProfile(data: { name: string; email: string; phone?: string; avatarUrl?: string }): Promise<User> {
+  async updateProfile(data: {
+    name: string;
+    email: string;
+    phone?: string;
+    avatarUrl?: string;
+  }): Promise<User> {
     const response = await apiClient.put<User>('/auth/profile', data);
     return response.data;
   },
 
-  async updatePassword(data: { oldPassword: string; newPassword: string }): Promise<{ success: boolean; message: string }> {
-    const response = await apiClient.put<{ success: boolean; message: string }>('/auth/password', data);
-    return response.data;
-  },
-
   logout() {
-    localStorage.removeItem('accessToken');
-  }
+    clearCachedAuthToken();
+    if (typeof window !== 'undefined') {
+      window.location.href = '/api/auth/logout';
+    }
+  },
 };

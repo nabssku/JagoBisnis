@@ -312,3 +312,17 @@ Tasks:
 - [ ] Custom Domain Support
 - [ ] Payment Gateway Integration
 - [ ] Performance Caching (Redis)
+
+## Phase 18: Integrasi KodeLokal Auth SSO (OAuth 2.1 / OIDC + PKCE)
+Status: Completed
+
+Tasks:
+- [x] Installed `jose` across `frontend` and `backend` workspaces for `EdDSA` (Ed25519) JWKS JWT verification and AES-256-GCM encrypted `HttpOnly` cookies.
+- [x] Added KodeLokal SSO environment configuration templates (`SSO_ISSUER`, `SSO_DISCOVERY_URL`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_REDIRECT_URI`, `SSO_POST_LOGOUT_REDIRECT_URI`) in `frontend/.env.example` and `backend/.env.example` (keeping secrets out of version control).
+- [x] Extended Prisma `User` model (`ssoSub`, `appRole`, `appProfile`) with idempotent SQL migration and updated backend CORS whitelist for `https://jagobisnis.kodelokal.store` and `http://localhost:3001`.
+- [x] Engineered backend `POST /api/v1/auth/sso/kodelokal` endpoint + DTO + `AuthService.ssoKodeLokal()` verifying `EdDSA` JWKS `id_token`, fetching full claims from `/oauth2/userinfo`, and synchronizing RBAC strictly via `app_role` (`admin` / `member`, never `global_role`).
+- [x] Updated `SuperAdminGuard` to enforce `appRole === 'admin'` RBAC for SSO users and added unit tests (`auth.service.spec.ts`).
+- [x] Built server-only OIDC + PKCE `S256` library (`frontend/src/lib/kodelokal-auth.ts`) and Next.js App Router Route Handlers (`/api/auth/login`, `/api/auth/callback/kodelokal`, `/api/auth/session`, `/api/auth/logout`).
+- [x] Added Next.js 16 server-side route protection (`frontend/src/proxy.ts`) enforcing `HttpOnly` SSO session cookies and `app_role === 'admin'` RBAC on `/dashboard/superadmin/*`.
+- [x] Removed duplicate email/password login, register, and landing page `RegisterModal` forms; routed all Masuk/Daftar/Mulai Gratis actions directly to KodeLokal SSO and Logout to KodeLokal `end-session` with `id_token_hint`.
+- [x] Verified full OIDC login redirect, PKCE `S256` + `client_secret_basic` token exchange, `EdDSA` JWKS verification, `/oauth2/userinfo` claims sync, `app_role` RBAC enforcement, logout flow, backend unit tests, and frontend/backend production builds.

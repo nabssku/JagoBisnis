@@ -1,18 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
 import {
   Store, Globe, ArrowRight, Check, ShieldCheck, Zap, Smartphone,
-  ShoppingBag, MessageSquare, ChevronDown, HelpCircle, Sparkles,
-  MousePointerClick, QrCode, CheckCircle2, Lock, X, Eye, EyeOff,
+  MessageSquare, ChevronDown, Sparkles,
+  MousePointerClick, CheckCircle2,
   Loader2, ChefHat, Shirt, WashingMachine, Scissors, Briefcase,
 } from 'lucide-react';
 import { authService } from '@/services/auth.service';
-import { businessService } from '@/services/business.service';
 import { toast } from 'sonner';
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
@@ -259,186 +256,6 @@ function DynamicCanvasPreview({
   );
 }
 
-// ─── REGISTER MODAL ───────────────────────────────────────────────────────────
-
-function RegisterModal({
-  isOpen,
-  onClose,
-  businessName,
-  category,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  businessName: string;
-  category: Category;
-}) {
-  const router = useRouter();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const slug = businessName.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') || 'toko-saya';
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !email || !password) {
-      toast.error('Semua kolom wajib diisi!');
-      return;
-    }
-    setIsLoading(true);
-    try {
-      // 1. Register
-      await authService.register({ name, email, password });
-      // 2. Login & simpan token
-      const loginRes = await authService.login({ email, password });
-      localStorage.setItem('accessToken', loginRes.accessToken);
-      // 3. Buat profil bisnis otomatis
-      const biz = await businessService.create({
-        name: businessName.trim() || 'Toko Saya',
-        slug,
-        category: category.toUpperCase(),
-      });
-      toast.success('Website bisnismu sudah siap! 🎉');
-      router.push(`/dashboard/business/${biz.id}/website`);
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      toast.error(msg || 'Terjadi kesalahan. Coba lagi.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="w-full max-w-md bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-gray-100 dark:border-zinc-800 overflow-hidden"
-      >
-        {/* Modal Header */}
-        <div className="px-7 pt-7 pb-5 border-b border-gray-100 dark:border-zinc-800">
-          <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 bg-[#e8aa20] rounded-xl flex items-center justify-center">
-                  <Store className="h-4 w-4 text-black" />
-                </div>
-                <span className="text-lg font-black text-gray-900 dark:text-white">
-                  Klaim Website Gratis
-                </span>
-              </div>
-              <p className="text-xs font-medium text-gray-400 dark:text-zinc-500">
-                Website <span className="font-black text-[#e8aa20]">"{businessName || 'Bisnismu'}"</span> sudah siap — tinggal buat akun!
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-400 transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} className="px-7 py-6 space-y-4">
-          {/* Name */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-zinc-400">
-              Nama Lengkap
-            </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Budi Santoso"
-              className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#e8aa20] transition-all"
-              disabled={isLoading}
-            />
-          </div>
-
-          {/* Email */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-zinc-400">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="budi@contoh.com"
-              className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#e8aa20] transition-all"
-              disabled={isLoading}
-            />
-          </div>
-
-          {/* Password */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-zinc-400">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                className="w-full h-12 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 px-4 pr-12 text-sm font-medium text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#e8aa20] transition-all"
-                disabled={isLoading}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full h-13 rounded-xl bg-[#e8aa20] hover:bg-[#d4991c] disabled:opacity-60 disabled:cursor-not-allowed text-black font-black text-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-amber-500/20 mt-2"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Membuat website bisnismu...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Buat Akun & Klaim Website
-              </>
-            )}
-          </button>
-
-          <p className="text-center text-xs text-gray-400 dark:text-zinc-500">
-            Sudah punya akun?{' '}
-            <Link href="/login" className="font-black text-[#e8aa20] hover:underline" onClick={onClose}>
-              Masuk di sini
-            </Link>
-          </p>
-
-          <p className="text-center text-[10px] text-gray-300 dark:text-zinc-600">
-            Dengan mendaftar, kamu menyetujui{' '}
-            <Link href="/terms" className="underline hover:text-[#e8aa20]" target="_blank">Syarat & Ketentuan</Link>
-            {' '}dan{' '}
-            <Link href="/privacy" className="underline hover:text-[#e8aa20]" target="_blank">Kebijakan Privasi</Link>.
-          </p>
-        </form>
-      </motion.div>
-    </div>
-  );
-}
-
 // ─── TEMPLATE SHOWCASE ────────────────────────────────────────────────────────
 
 function TemplateShowcase({ onUse }: { onUse: (cat: Category) => void }) {
@@ -563,8 +380,26 @@ export default function LandingPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [hasGenerated, setHasGenerated] = useState(false);
-  const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
+
+  const handleStartWithSSO = useCallback(
+    (selectedCategory?: Category) => {
+      if (typeof window !== 'undefined') {
+        const draftCategory = selectedCategory ?? category;
+        if (businessName.trim() || selectedCategory) {
+          sessionStorage.setItem(
+            'pending_business_draft',
+            JSON.stringify({
+              name: businessName.trim(),
+              category: draftCategory,
+            }),
+          );
+        }
+      }
+      authService.loginWithSSO({ returnTo: '/onboarding', prompt: 'create' });
+    },
+    [businessName, category],
+  );
 
   const handleGenerate = useCallback(async () => {
     if (!businessName.trim()) {
@@ -586,23 +421,11 @@ export default function LandingPage() {
 
   const handleUseTemplate = (cat: Category) => {
     setCategory(cat);
-    setShowRegisterModal(true);
+    handleStartWithSSO(cat);
   };
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 text-gray-900 dark:text-zinc-50 font-sans">
-
-      {/* ── REGISTER MODAL ── */}
-      <AnimatePresence>
-        {showRegisterModal && (
-          <RegisterModal
-            isOpen={showRegisterModal}
-            onClose={() => setShowRegisterModal(false)}
-            businessName={businessName}
-            category={category}
-          />
-        )}
-      </AnimatePresence>
 
       {/* ── HEADER ── */}
       <header className="sticky top-0 z-40 w-full border-b border-gray-100 dark:border-zinc-900 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
@@ -623,11 +446,11 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-4">
-            <Link href="/login" className="text-sm font-black text-gray-700 dark:text-zinc-300 hover:text-[#e8aa20] transition-colors px-3 py-2">
+            <a href="/api/auth/login" className="text-sm font-black text-gray-700 dark:text-zinc-300 hover:text-[#e8aa20] transition-colors px-3 py-2">
               Masuk
-            </Link>
+            </a>
             <button
-              onClick={() => setShowRegisterModal(true)}
+              onClick={() => handleStartWithSSO()}
               className="h-11 rounded-xl bg-[#e8aa20] hover:bg-[#d4991c] px-5 text-sm font-black text-black shadow-md shadow-amber-500/10 hover:scale-[1.02] active:scale-[0.98] transition-all"
             >
               Mulai Gratis
@@ -728,7 +551,7 @@ export default function LandingPage() {
                   <motion.button
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    onClick={() => setShowRegisterModal(true)}
+                    onClick={() => handleStartWithSSO()}
                     className="w-full h-13 rounded-xl bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-zinc-100 text-white dark:text-black font-black text-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-xl"
                   >
                     <CheckCircle2 className="h-4 w-4 text-green-400 dark:text-green-600" />
@@ -802,7 +625,7 @@ export default function LandingPage() {
                 ))}
               </ul>
               <button
-                onClick={() => setShowRegisterModal(true)}
+                onClick={() => handleStartWithSSO()}
                 className="inline-flex items-center gap-2 text-sm font-black text-[#e8aa20] hover:text-[#d4991c] group"
               >
                 Coba Buat Website Pertama Anda
@@ -900,18 +723,18 @@ export default function LandingPage() {
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
                 <button
-                  onClick={() => setShowRegisterModal(true)}
+                  onClick={() => handleStartWithSSO()}
                   className="w-full sm:w-auto h-14 rounded-xl bg-[#e8aa20] hover:bg-[#d4991c] px-8 text-base font-black text-black hover:scale-105 transition-all flex items-center justify-center gap-2"
                 >
                   Buat Website Sekarang
                   <ArrowRight className="h-5 w-5" />
                 </button>
-                <Link
-                  href="/login"
+                <a
+                  href="/api/auth/login"
                   className="w-full sm:w-auto h-14 rounded-xl border border-zinc-700 bg-zinc-800/50 hover:bg-zinc-800 px-8 text-base font-black text-white hover:scale-105 transition-all flex items-center justify-center"
                 >
                   Masuk ke Dashboard
-                </Link>
+                </a>
               </div>
             </div>
             <Store className="absolute -right-16 -bottom-16 h-80 w-80 text-white/5 rotate-12" />

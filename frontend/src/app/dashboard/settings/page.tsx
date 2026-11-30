@@ -40,17 +40,6 @@ const profileSchema = z.object({
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
-const passwordSchema = z.object({
-  oldPassword: z.string().min(6, 'Kata sandi lama minimal terdiri dari 6 karakter'),
-  newPassword: z.string().min(6, 'Kata sandi baru minimal terdiri dari 6 karakter'),
-  confirmPassword: z.string().min(6, 'Konfirmasi kata sandi minimal terdiri dari 6 karakter'),
-}).refine((data) => data.newPassword === data.confirmPassword, {
-  message: 'Konfirmasi kata sandi tidak cocok',
-  path: ['confirmPassword'],
-});
-
-type PasswordFormValues = z.infer<typeof passwordSchema>;
-
 const PRESET_AVATARS = [
   { id: 'av1', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80', label: 'Creative' },
   { id: 'av2', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80', label: 'Developer' },
@@ -64,7 +53,6 @@ export default function AccountSettingsPage() {
   const [businessId, setBusinessId] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [isSavingPassword, setIsSavingPassword] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState<string>('');
   const router = useRouter();
 
@@ -78,21 +66,12 @@ export default function AccountSettingsPage() {
     }
   });
 
-  const passwordForm = useForm<PasswordFormValues>({
-    resolver: zodResolver(passwordSchema),
-    defaultValues: {
-      oldPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    }
-  });
-
   useEffect(() => {
     const fetchData = async () => {
       try {
         const [userData, businesses] = await Promise.all([
           authService.getMe(),
-          businessService.getAll()
+          businessService.getAll().catch(() => [])
         ]);
         
         setUser(userData);
@@ -104,11 +83,11 @@ export default function AccountSettingsPage() {
           name: userData.name,
           email: userData.email,
           phone: userData.phone || '',
-          avatarUrl: userData.avatarUrl || '',
+          avatarUrl: userData.avatarUrl || userData.picture || '',
         });
         
-        setSelectedAvatar(userData.avatarUrl || '');
-      } catch (err) {
+        setSelectedAvatar(userData.avatarUrl || userData.picture || '');
+      } catch {
         toast.error('Gagal memuat profil pengguna');
       } finally {
         setIsLoading(false);
@@ -137,26 +116,6 @@ export default function AccountSettingsPage() {
       }
     } finally {
       setIsSavingProfile(false);
-    }
-  };
-
-  const onPasswordSubmit = async (data: PasswordFormValues) => {
-    setIsSavingPassword(true);
-    try {
-      await authService.updatePassword({
-        oldPassword: data.oldPassword,
-        newPassword: data.newPassword,
-      });
-      toast.success('Kata sandi berhasil diperbarui!');
-      passwordForm.reset();
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        toast.error(err.response?.data?.message || 'Gagal memperbarui kata sandi.');
-      } else {
-        toast.error('Kata sandi lama salah atau tidak sesuai.');
-      }
-    } finally {
-      setIsSavingPassword(false);
     }
   };
 
@@ -320,69 +279,38 @@ export default function AccountSettingsPage() {
               </CardFooter>
             </Card>
 
-            {/* Password Update Card */}
+            {/* KodeLokal SSO Security Info Card */}
             <Card className="overflow-hidden border-gray-100 dark:border-zinc-800/80 shadow-xl rounded-[2.5rem] bg-white dark:bg-zinc-900">
-              <CardHeader className="p-10 pb-0">
+              <CardHeader className="p-10 pb-6">
                 <div className="flex items-center gap-3 mb-2">
-                  <Lock className="h-5 w-5 text-gray-400 dark:text-zinc-500" />
-                  <CardTitle className="text-xl font-black text-gray-900 dark:text-white">Ubah Kata Sandi</CardTitle>
+                  <Lock className="h-5 w-5 text-amber-500" />
+                  <CardTitle className="text-xl font-black text-gray-900 dark:text-white">Keamanan Akun (KodeLokal SSO)</CardTitle>
                 </div>
-                <CardDescription className="text-sm font-medium text-gray-400 dark:text-zinc-500">Perbarui kata sandi secara berkala untuk menjaga keamanan akun Anda.</CardDescription>
+                <CardDescription className="text-sm font-medium text-gray-500 dark:text-zinc-400">
+                  Autentikasi, kata sandi, dan verifikasi akun JagoBisnis Anda dikelola terpusat melalui KodeLokal Auth (OAuth 2.1 / OIDC + PKCE).
+                </CardDescription>
               </CardHeader>
-              <CardContent className="p-10">
-                <form id="password-form" onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-zinc-500 flex items-center gap-2">
-                      <KeyRound className="h-3 w-3" /> Kata Sandi Lama
-                    </label>
-                    <Input
-                      type="password"
-                      placeholder="Masukkan kata sandi lama Anda"
-                      className="h-12 rounded-xl border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-800 transition-all font-bold text-gray-900 dark:text-white"
-                      {...passwordForm.register('oldPassword')}
-                      error={passwordForm.formState.errors.oldPassword?.message}
-                    />
+              <CardContent className="px-10 pb-10">
+                <div className="rounded-2xl border border-amber-200/60 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-950/20 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                      Single Sign-On Aktif
+                    </p>
+                    <p className="text-xs text-gray-600 dark:text-zinc-400">
+                      Untuk mengubah kata sandi atau pengaturan keamanan login, kelola langsung melalui portal akun KodeLokal Auth.
+                    </p>
                   </div>
-
-                  <div className="grid gap-6 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-zinc-500 flex items-center gap-2">
-                        <Lock className="h-3 w-3" /> Kata Sandi Baru
-                      </label>
-                      <Input
-                        type="password"
-                        placeholder="Kata sandi baru (min. 6 karakter)"
-                        className="h-12 rounded-xl border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-800 transition-all font-bold text-gray-900 dark:text-white"
-                        {...passwordForm.register('newPassword')}
-                        error={passwordForm.formState.errors.newPassword?.message}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-zinc-500 flex items-center gap-2">
-                        <Lock className="h-3 w-3" /> Konfirmasi Kata Sandi Baru
-                      </label>
-                      <Input
-                        type="password"
-                        placeholder="Ulangi kata sandi baru"
-                        className="h-12 rounded-xl border-gray-100 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/50 focus:bg-white dark:focus:bg-zinc-800 transition-all font-bold text-gray-900 dark:text-white"
-                        {...passwordForm.register('confirmPassword')}
-                        error={passwordForm.formState.errors.confirmPassword?.message}
-                      />
-                    </div>
-                  </div>
-                </form>
+                  <a
+                    href="https://auth.kodelokal.store"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-500 px-5 text-xs font-black text-black transition-all"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    Kelola di KodeLokal Auth
+                  </a>
+                </div>
               </CardContent>
-              <CardFooter className="p-10 bg-gray-50/50 dark:bg-zinc-900/50 border-t border-gray-100 dark:border-zinc-800/80">
-                <Button 
-                  type="submit" 
-                  form="password-form"
-                  className="w-full h-14 rounded-2xl bg-amber-400 hover:bg-amber-500 font-black text-black shadow-xl transition-all hover:scale-[1.02]" 
-                  isLoading={isSavingPassword}
-                >
-                  <KeyRound className="mr-2 h-5 w-5" />
-                  Perbarui Kata Sandi
-                </Button>
-              </CardFooter>
             </Card>
           </div>
 
@@ -407,6 +335,12 @@ export default function AccountSettingsPage() {
                     <span className="font-mono font-black text-gray-900 dark:text-white">{user?.id?.slice(0, 12) || '24_357_Jago'}...</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
+                    <span className="font-bold text-gray-400 dark:text-zinc-500">Peran Aplikasi</span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
+                      {user?.app_role === 'admin' ? 'Admin' : 'Member'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-gray-400 dark:text-zinc-500">Terdaftar Sejak</span>
                     <span className="font-black text-gray-900 dark:text-white">
                       {user?.createdAt ? new Date(user.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-'}
@@ -415,7 +349,7 @@ export default function AccountSettingsPage() {
                   <div className="flex justify-between items-center text-xs">
                     <span className="font-bold text-gray-400 dark:text-zinc-500">Status Akun</span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-green-50 dark:bg-green-950/20 text-green-600 dark:text-green-400">
-                      Aktif
+                      Aktif (SSO)
                     </span>
                   </div>
                 </div>

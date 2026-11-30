@@ -47,29 +47,50 @@ export default function OnboardingPage() {
 
   const businessName = watch('name');
 
-  // Verify auth session and existing business limit on mount
+  // Verify SSO auth session and existing business limit on mount
   useEffect(() => {
     const checkUserSession = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (!token) {
-        router.push('/login');
-        return;
-      }
-
       try {
-        const [me, businesses] = await Promise.all([
-          authService.getMe(),
-          businessService.getAll(),
-        ]);
-        
+        const me = await authService.getMe();
         setUser(me);
-        
-        // If SuperAdmin, redirect to SuperAdmin dashboard directly
-        if (me.role === 'SUPERADMIN') {
+
+        // If Admin (app_role === 'admin'), redirect to Admin dashboard directly
+        if (me.app_role === 'admin') {
           router.push('/dashboard/superadmin');
           return;
         }
-        
+
+        // Pre-fill business draft captured from landing page AI simulator if present
+        if (typeof window !== 'undefined') {
+          const rawDraft = sessionStorage.getItem('pending_business_draft');
+          if (rawDraft) {
+            try {
+              const draft = JSON.parse(rawDraft) as {
+                name?: string;
+                category?: string;
+              };
+              const categoryMap: Record<string, string> = {
+                kuliner: 'fnb',
+                fashion: 'fashion',
+                laundry: 'services',
+                barber: 'health',
+                jasa: 'services',
+              };
+              if (draft.name) {
+                setValue('name', draft.name, { shouldValidate: true });
+              }
+              if (draft.category && categoryMap[draft.category]) {
+                setValue('category', categoryMap[draft.category]);
+              }
+            } catch {
+              // Ignore malformed draft
+            } finally {
+              sessionStorage.removeItem('pending_business_draft');
+            }
+          }
+        }
+
+        const businesses = await businessService.getAll();
         // If user already has a business profile, redirect to dashboard immediately (Strict 1 Business Profile limit)
         if (businesses.length > 0) {
           toast.info('Anda sudah memiliki profil bisnis aktif.');
@@ -77,15 +98,14 @@ export default function OnboardingPage() {
         }
       } catch (err) {
         console.error('Failed to load user or business info', err);
-        localStorage.removeItem('accessToken');
-        router.push('/login');
+        authService.loginWithSSO({ returnTo: '/onboarding' });
       } finally {
         setIsLoadingUser(false);
       }
     };
 
     checkUserSession();
-  }, [router]);
+  }, [router, setValue]);
 
   // Automatic Slug generator
   useEffect(() => {
