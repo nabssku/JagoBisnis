@@ -18,12 +18,26 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { KodeLokalSsoDto } from './dto/kodelokal-sso.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
+
+  @Post('sso/kodelokal')
+  @ApiOperation({
+    summary: 'Verify KodeLokal OIDC tokens and sync user session',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully authenticated via KodeLokal SSO',
+  })
+  @ApiResponse({ status: 401, description: 'Invalid KodeLokal SSO token' })
+  ssoKodeLokal(@Body() dto: KodeLokalSsoDto) {
+    return this.authService.ssoKodeLokal(dto);
+  }
 
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })

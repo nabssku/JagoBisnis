@@ -83,7 +83,9 @@ export class AnalyticsService {
       const day = log.createdAt.toISOString().slice(0, 10);
       if (!byDay[day]) byDay[day] = { views: 0, visitors: new Set() };
       byDay[day].views++;
-      byDay[day].visitors.add(log.ipHash);
+      if (log.ipHash) {
+        byDay[day].visitors.add(log.ipHash);
+      }
     }
     const chartData = Object.entries(byDay)
       .sort(([a], [b]) => a.localeCompare(b))
